@@ -45,7 +45,12 @@ ips = st.selectbox('IPS', ['No', 'Yes'])
 
 # screen size
 
-screen_size = st.number_input('Screen Size')
+screen_size = st.number_input(
+    'Screen Size (in inches)',
+    min_value=1.0,
+    value=15.6,
+    step=0.1
+)
 
 # resolution of laptop
 
@@ -66,30 +71,42 @@ ssd = st.selectbox('SSD(in GB)', [0, 8, 128, 256, 512, 1024])
 
 gpu = st.selectbox('GPU(in GB)', data['Gpu brand'].unique())
 
+
 if st.button('Predict Price'):
 
-    ppi = None
-    if touchscreen == 'Yes':
-        touchscreen = 1
-    else:
-        touchscreen = 0
-
-    if ips == 'Yes':
-        ips = 1
-    else:
-        ips = 0
-
-    X_resolution = int(resolution.split('x')[0])
-    Y_resolution = int(resolution.split('x')[1])
-
-    ppi = ((X_resolution**2)+(Y_resolution**2))**0.5/(screen_size)
-
-    query = pd.DataFrame([[company, type, ram, os, weight,
-                      touchscreen, ips, ppi, cpu, ssd, hybrid, gpu]], columns = ['Company', 'TypeName', 'Ram', 'OpSys', 'Weight', 'TouchScreen', 'IPS', 'PPI', 'Cpu_name', 'SSD', 'Hybrid', 'Gpu brand'])
-
+    # Step 1: Validate inputs
+    if screen_size <= 0:
+        st.error("Please enter a valid screen size.")
     
+    elif weight <= 0:
+        st.error("Please enter a valid laptop weight.")
 
-    prediction = int(np.exp(rf.predict(query)[0]))
+    else:
+        # Step 2: Convert Yes/No into numerical values
+        touchscreen_value = 1 if touchscreen == 'Yes' else 0
+        ips_value = 1 if ips == 'Yes' else 0
 
-    st.title("Predicted price for this laptop could be between " +
-             str(prediction-1000)+"₹" + " to " + str(prediction+1000)+"₹")
+        # Step 3: Calculate PPI
+        X_resolution = int(resolution.split('x')[0])
+        Y_resolution = int(resolution.split('x')[1])
+
+        ppi = ((X_resolution**2) + (Y_resolution**2))**0.5 / screen_size
+
+        # Step 4: Prepare input data
+        query = pd.DataFrame(
+            [[company, type, ram, os, weight,
+              touchscreen_value, ips_value, ppi,
+              cpu, ssd, hybrid, gpu]],
+            columns=[
+                'Company', 'TypeName', 'Ram', 'OpSys',
+                'Weight', 'TouchScreen', 'IPS', 'PPI',
+                'Cpu_name', 'SSD', 'Hybrid', 'Gpu brand'
+            ]
+        )
+
+        # Step 5: Predict price
+        prediction = int(np.exp(rf.predict(query)[0]))
+
+        # Step 6: Display result
+        st.success(f"Estimated laptop price: ₹{prediction:,}")
+
